@@ -31,6 +31,8 @@ public class GestorTareas {
                 obj.put("nombre", t.getNombre());
                 obj.put("descripcion", t.getDescripcion());
                 obj.put("hecha", t.isHecha());
+                // Ruta del audio (vacía si la tarea no tiene nota de voz)
+                obj.put("audio", t.tieneAudio() ? t.getRutaAudio() : "");
                 array.put(obj);
             }
         } catch (JSONException e) {
@@ -47,9 +49,11 @@ public class GestorTareas {
             JSONArray array = new JSONArray(texto);
             for (int i = 0; i < array.length(); i++) {
                 JSONObject obj = array.getJSONObject(i);
+                String audio = obj.optString("audio", "");
                 Tarea t = new Tarea(
                         obj.getString("nombre"),
-                        obj.optString("descripcion", "")
+                        obj.optString("descripcion", ""),
+                        audio.isEmpty() ? null : audio
                 );
                 t.setHecha(obj.optBoolean("hecha", false));
                 tareas.add(t);
