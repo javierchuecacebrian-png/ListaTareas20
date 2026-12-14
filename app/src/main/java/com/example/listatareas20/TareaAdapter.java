@@ -2,7 +2,9 @@ package com.example.listatareas20;
 
 import android.content.Context;
 import android.graphics.Paint;
+import android.media.AudioAttributes;
 import android.media.MediaPlayer;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,10 +18,11 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.List;
 
 public class TareaAdapter extends RecyclerView.Adapter<TareaAdapter.TareaViewHolder> {
+
+    private static final String TAG = "AUDIO";  // para filtrar en Logcat
 
     private final List<Tarea> tareas;
     private final Runnable alCambiar;
@@ -122,13 +125,42 @@ public class TareaAdapter extends RecyclerView.Adapter<TareaAdapter.TareaViewHol
     // Reproduce un audio (si ya sonaba otro, lo para primero)
     private void reproducir(Context context, String ruta) {
         pararReproduccion();
+
+        // 1) Comprobamos que el archivo existe y tiene contenido
+        File archivo = new File(ruta);
+        Log.d(TAG, "Ruta: " + ruta + " | existe: " + archivo.exists() + " | bytes: " + archivo.length());
+        Toast.makeText(context, "Tamaño audio: " + archivo.length() + " bytes", Toast.LENGTH_SHORT).show();
+
+        if (!archivo.exists() || archivo.length() == 0) {
+            Toast.makeText(context, "El audio no existe o está vacío", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // 2) Preparamos el reproductor
         reproductor = new MediaPlayer();
+        reproductor.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)                 // canal de multimedia
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)   // es voz
+                .build());
+
+        // Cuando termine, liberamos recursos
+        reproductor.setOnCompletionListener(mp -> pararReproduccion());
+
+        // Si falla, lo mostramos en vez de quedarnos sin saber qué pasa
+        reproductor.setOnErrorListener((mp, what, extra) -> {
+            Log.e(TAG, "Error MediaPlayer what=" + what + " extra=" + extra);
+            Toast.makeText(context, "Error al reproducir (" + what + ", " + extra + ")", Toast.LENGTH_LONG).show();
+            pararReproduccion();
+            return true;
+        });
+
         try {
             reproductor.setDataSource(ruta);
             reproductor.prepare();
-            reproductor.setOnCompletionListener(mp -> pararReproduccion());
             reproductor.start();
-        } catch (IOException e) {
+            Log.d(TAG, "Reproduciendo. Duración: " + reproductor.getDuration() + " ms");
+        } catch (Exception e) {
+            Log.e(TAG, "No se pudo reproducir", e);
             Toast.makeText(context, "No se pudo reproducir el audio", Toast.LENGTH_SHORT).show();
             pararReproduccion();
         }
